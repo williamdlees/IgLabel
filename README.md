@@ -87,10 +87,15 @@ Let's go ahead and apply these actions to the database, using the add command:
 IgLabel\test>python ..\iglabel.py add -h
 usage: iglabel.py add [-h] database_file action_file contributor
 
-positional arguments:
+required positional arguments:
   database_file  allocation database
   action_file    list of actions to carry out (from iglabel.py query)
   contributor    Name of contributor
+required arguments:
+  --origin ORIGIN       Organism origin
+  --locus {IGH,IGK,IGL,TRB,TRA,TRD,TRG}
+                        Locus
+  --gene-type {V,D,J,C}
 
 optional arguments:
   -h, --help     show this help message and exit
