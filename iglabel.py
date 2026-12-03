@@ -23,11 +23,24 @@ parser_query.add_argument('query_file', help='list of sequences to query (FASTA)
 parser_query.add_argument('result_file', help='list of results (CSV)')
 parser_query.add_argument('action_file', help='list of results (CSV)')
 
+# Note: Validates and normalizes the --origin argument for argparse
+def parse_origin(val):
+    v = val.lower()
+    if v in ('homo sapiens', 'homo_sapiens', 'human'):
+        return 'HomSap'
+    if v in ('macaca mulatta', 'macaque', 'rhesus_macaque', 'rhesus'):
+        return 'MacMul'
+    if not val.isalnum():
+        raise argparse.ArgumentTypeError('Custom --origin must not contain delimiters.')
+    return val
+
 parser_add = subparsers.add_parser('add', parents=[parent_parser], help='Add sequences to database')
 parser_add.add_argument('database_file', help='allocation database')
 parser_add.add_argument('action_file', help='list of actions to carry out (from iglabel.py query)')
 parser_add.add_argument('contributor', help='Name of contributor')
-
+parser_add.add_argument('--origin', required=True, type=parse_origin, help='Organism origin')
+parser_add.add_argument('--locus', required=True, choices=['IGH', 'IGK', 'IGL', 'TRB', 'TRA', 'TRD', 'TRG'], help='Locus')
+parser_add.add_argument('--gene-type', required=True, choices=['V', 'D', 'J', 'C'], help='Gene type')
 
 # database columns
 
@@ -222,11 +235,11 @@ def query_database(args):
         simple.write_fasta(postponed, p_file)
 
 
-def generate_new_label(label_database):
+def generate_new_label(label_database, prefix=''):
     i = 0
     while i < 10000000:
         s = random.randint(0, 2**20 - 1).to_bytes(5, 'big')
-        l = base64.b32encode(s)[4:].decode()
+        l = prefix + base64.b32encode(s)[2:].decode()
         if l not in label_database:
             return l
 
@@ -249,7 +262,8 @@ def add_database(args):
     # Try allocating a new label. This will provoke a warning, or even an error, if the namespace is getting full.
     # (this label isn't used, so won't contribute to the problem)
 
-    generate_new_label(label_database)
+    prefix = args.origin + args.locus + args.gene_type
+    generate_new_label(label_database, prefix)
 
     # before we go any further, conduct some sanity checks on the action file
 
@@ -272,7 +286,7 @@ def add_database(args):
         for row in reader:
             if row['action'] == 'new_label':
                 entry = {
-                    'label': generate_new_label(label_database),
+                    'label': generate_new_label(label_database, prefix),
                     'sequences': row['sequence'],
                     'longest_seq': row['sequence'],
                     'contributor': args.contributor,
